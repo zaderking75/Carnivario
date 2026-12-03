@@ -4,7 +4,12 @@ namespace: carnivario
 resources:
   - rabbitmq.yaml
   - rabbitadmin.yaml
+  - kafka.yaml
+  - kafkaadmin.yaml
 images:
   - name: carnivario-rabbitadmin
     newName: voodoooq/carnivario-rabbitadmin
+    newTag: latest
+  - name: carnivario-kafkaadmin
+    newName: voodoooq/carnivario-kafkaadmin
     newTag: latest

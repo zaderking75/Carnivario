@@ -3,9 +3,9 @@
 
 ## Publicar imágenes en Docker Hub
 
-El workflow `.github/workflows/docker-publish.yml` construye y publica ambas
-imágenes con cada push a `Develop` o `main`. También permite ejecución manual
-desde GitHub Actions cuando el workflow está en la rama predeterminada.
+La publicación automática por push está pausada temporalmente para backend,
+frontend, RabbitAdmin y KafkaAdmin. Los workflows `docker-publish*.yml`
+permiten publicación manual desde GitHub Actions mediante `workflow_dispatch`.
 
 Utiliza los secretos de Actions `DOCKERHUB_USERNAME` y `DOCKERHUB_TOKEN`
 (token de Docker Hub con permiso de escritura). Si los secretos existentes
@@ -52,3 +52,32 @@ http://localhost:15672
 
 Backend Carnivario
 http://localhost:8081
+
+## Administración de Kafka
+
+`CarnivarioKafkaAdmin/` provisiona los seis tópicos de Kafka y ofrece la API
+administrativa en `http://localhost:8083/api/kafka/topics`. Sigue la separación
+de `CarnivarioRabbitAdmin`: el backend mantiene productores, consumidores y
+Kafka Streams; el microservicio administra los recursos del broker.
+
+Si ya existe un broker creado sin volumen persistente, ejecutar primero
+`docker compose --env-file .env.example build kafkaadmin` y
+`./scripts/migrate-kafka-storage.ps1`. El script detiene el broker, respalda sus
+logs y los copia al volumen `kafka_data` antes de recrearlo, verificando los
+offsets. KafkaAdmin comprueba la topología en `/api/kafka/health/readiness`
+y recupera tópicos faltantes periódicamente.
+
+Con Docker Desktop abierto, desde la raíz (después de migrar si corresponde):
+
+```powershell
+docker compose --env-file .env.example up -d --build --wait kafkaadmin
+./scripts/test-kafkaadmin.ps1
+```
+
+Inicia el backend después de que `kafkaadmin` esté saludable. Para Kafka UI:
+`docker compose --env-file .env.example up -d kafka-ui`.
+Los valores de `.env.example` sirven para Kafka local; configura credenciales
+propias en `.env` cuando levantes también RabbitMQ.
+
+Consulta el [inventario y la separación de responsabilidades](docs/KafkaAdmin.md)
+para ver los archivos relacionados, la API y el despliegue.

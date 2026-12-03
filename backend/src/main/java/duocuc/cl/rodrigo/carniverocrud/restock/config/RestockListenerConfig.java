@@ -21,6 +21,7 @@ public class RestockListenerConfig {
         props.put(ConsumerConfig.GROUP_ID_CONFIG, "carnivario-restock-email");
         props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         props.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+        props.put(ConsumerConfig.ALLOW_AUTO_CREATE_TOPICS_CONFIG, false);
         var consumerFactory = new DefaultKafkaConsumerFactory<String, String>(
                 props, new StringDeserializer(), new StringDeserializer());
         var factory = new ConcurrentKafkaListenerContainerFactory<String, String>();

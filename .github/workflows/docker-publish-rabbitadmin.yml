@@ -1,8 +1,7 @@
 name: Publish RabbitAdmin Docker image
 
 on:
-  push:
-    branches: [Develop, main, feature/auth-hibrida-msal-local, feature/ep3-rabbitmq-rabbitadmin]
+  # Publicación automática pausada temporalmente; ejecutar manualmente desde Actions.
   workflow_dispatch:
 
 permissions:
@@ -10,6 +9,7 @@ permissions:
 
 jobs:
   publish:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     # Disposable CI credentials, valid only for this loopback-bound test broker.
     env:

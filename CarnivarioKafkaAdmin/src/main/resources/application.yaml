@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: CarnivarioKafkaAdmin
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      auto-create: true
+      fail-fast: true
+      operation-timeout: 15s
+      close-timeout: 5s
+      properties:
+        default.api.timeout.ms: 10000
+        request.timeout.ms: 5000
+
+server:
+  port: ${SERVER_PORT:8083}
+  address: ${SERVER_ADDRESS:127.0.0.1}
+
+app:
+  kafka:
+    partitions: ${KAFKA_TOPIC_PARTITIONS:3}
+    replicas: ${KAFKA_TOPIC_REPLICAS:1}
+    operation-timeout-seconds: 10

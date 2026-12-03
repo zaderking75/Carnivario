@@ -1,0 +1,48 @@
+# API administrativa interna; el proceso falla si no puede provisionar los tópicos.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafkaadmin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kafkaadmin
+  template:
+    metadata:
+      labels:
+        app: kafkaadmin
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: kafkaadmin
+          image: carnivario-kafkaadmin
+          ports:
+            - containerPort: 8083
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: kafka:9092
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /api/kafka/health/readiness
+              port: 8083
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafkaadmin
+spec:
+  selector:
+    app: kafkaadmin
+  ports:
+    - port: 8083
+      targetPort: 8083
