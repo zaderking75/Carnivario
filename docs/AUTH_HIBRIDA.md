@@ -1,5 +1,7 @@
 # Autenticación híbrida: estado y despliegue
 
+> **Para desplegar en AWS, usa [DESPLIEGUE_AWS.md](DESPLIEGUE_AWS.md).** Las URL, los workflows y los pasos de despliegue que aparecen en este documento son de un laboratorio anterior.
+
 Implementación de la guía `PASO_A_PASO_AUTENTICACION_HIBRIDA_MSAL_LOGIN_LOCAL_CARNIVARIO.md`, leída completa el 15 de septiembre de 2026.
 
 Rama: `feature/auth-hibrida-msal-local`. Los cambios están en el directorio de trabajo; no se han publicado en GitHub ni desplegado en AWS.
