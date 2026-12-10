@@ -1,14 +1,4 @@
 # RabbitMQ en cluster (StatefulSet). Escalar: kubectl scale statefulset rabbitmq -n carnivario --replicas=N
-apiVersion: storage.k8s.io/v1
-kind: StorageClass
-metadata:
-  name: rabbitmq-gp3
-provisioner: ebs.csi.aws.com
-parameters:
-  type: gp3
-volumeBindingMode: WaitForFirstConsumer
-reclaimPolicy: Delete
----
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -197,7 +187,7 @@ spec:
         name: data
       spec:
         accessModes: ["ReadWriteOnce"]
-        storageClassName: rabbitmq-gp3
+        storageClassName: local-path
         resources:
           requests:
             storage: 5Gi
