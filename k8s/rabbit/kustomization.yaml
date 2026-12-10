@@ -1,0 +1,12 @@
+# Se aplica solo en la EC2 rabbit-mq: kubectl apply -k k8s/rabbit
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: carnivario
+resources:
+  - namespace.yaml
+  - rabbitmq.yaml
+  - rabbitadmin.yaml
+images:
+  - name: carnivario-rabbitadmin
+    newName: voodoooq/carnivario-rabbitadmin
+    newTag: latest

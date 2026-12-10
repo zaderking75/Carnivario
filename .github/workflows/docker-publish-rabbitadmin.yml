@@ -1,17 +1,54 @@
-name: Publish RabbitAdmin Docker image
+name: RabbitMQ - publicar RabbitAdmin y desplegar
 
+# En pull requests solo se ejecutan las pruebas.
 on:
-  # Publicación automática pausada temporalmente; ejecutar manualmente desde Actions.
+  pull_request:
+    paths:
+      - 'CarnivarioRabbitAdmin/**'
+  push:
+    branches: [main]
+    paths:
+      - 'CarnivarioRabbitAdmin/**'
+      - 'k8s/rabbit/**'
   workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Etiqueta ya publicada que se va a desplegar
+        type: string
+        default: latest
+      publicar:
+        description: Construir y publicar desde este commit antes de desplegar (ignora image_tag)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('pr-rabbit-{0}', github.ref) || 'deploy-rabbit' }}
+  cancel-in-progress: false
+
 jobs:
-  publish:
-    if: github.event_name == 'workflow_dispatch'
+  plan:
     runs-on: ubuntu-latest
-    # Disposable CI credentials, valid only for this loopback-bound test broker.
+    outputs:
+      construir: ${{ steps.plan.outputs.construir }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: plan
+        name: Decidir si hay que construir la imagen
+        env:
+          ANTES: ${{ github.event.before }}
+          PUBLICAR: ${{ inputs.publicar }}
+        run: bash scripts/ci-plan.sh CarnivarioRabbitAdmin
+
+  pruebas:
+    needs: plan
+    if: needs.plan.outputs.construir == 'true'
+    runs-on: ubuntu-latest
+    # Credenciales desechables, válidas solo para el broker de prueba de este job.
     env:
       RABBITMQ_HOST: 127.0.0.1
       RABBITMQ_PORT: "5672"
@@ -32,28 +69,30 @@ jobs:
           --health-retries 24
     steps:
       - uses: actions/checkout@v6
-
       - name: Set up Java 17 and Maven cache
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
           cache: maven
           cache-dependency-path: CarnivarioRabbitAdmin/pom.xml
-
       - name: Test RabbitAdmin
         working-directory: CarnivarioRabbitAdmin
         run: mvn -B clean test
 
+  publicar:
+    needs: pruebas
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
       - name: Login to Docker Hub
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
-
       - name: Build and push RabbitAdmin
         uses: docker/build-push-action@v7
         with:
@@ -61,4 +100,35 @@ jobs:
           push: true
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/carnivario-rabbitadmin:${{ github.sha }}
-            ${{ github.ref == 'refs/heads/main' && format('{0}/carnivario-rabbitadmin:latest', secrets.DOCKERHUB_USERNAME) || '' }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/carnivario-rabbitadmin:latest
+
+  ssh:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/check-ssh.yml
+    with:
+      secreto_host: EC2_RABBIT_HOST
+    secrets:
+      host: ${{ secrets.EC2_RABBIT_HOST }}
+      EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
+      EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+      EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+
+  desplegar:
+    needs: [plan, publicar, ssh]
+    # publicar se omite si solo cambiaron manifiestos, pero un fallo anterior detiene el despliegue.
+    if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' && needs.ssh.outputs.disponible == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Desplegar en la EC2 rabbit-mq
+        env:
+          EC2_RABBIT_HOST: ${{ secrets.EC2_RABBIT_HOST }}
+          EC2_USERNAME: ${{ secrets.EC2_USERNAME || 'ec2-user' }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+          RABBITMQ_USER: ${{ secrets.RABBITMQ_USER }}
+          RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
+          RABBITMQ_ERLANG_COOKIE: ${{ secrets.RABBITMQ_ERLANG_COOKIE }}
+          # El SHA solo si la imagen se construyó en esta ejecución; si no, latest o la pedida.
+          IMAGE_TAG: ${{ needs.plan.outputs.construir == 'true' && github.sha || inputs.image_tag || 'latest' }}
+        run: python3 scripts/deploy-k3s.py rabbit --image-tag "$IMAGE_TAG"

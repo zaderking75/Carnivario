@@ -20,10 +20,18 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        // Dos orígenes para comprobar que la lista separada por comas se interpreta bien.
+        "CORS_ALLOWED_ORIGINS=https://otro.test.invalid," + HybridAuthenticationTests.FRONTEND_ORIGIN,
+        // Al tener propiedades propias usa otro contexto de Spring: sin esto, dos instancias de
+        // Kafka Streams competirían por el mismo directorio de estado.
+        "spring.kafka.streams.auto-startup=false"
+})
 @AutoConfigureMockMvc
 @Transactional
 class HybridAuthenticationTests extends IsolatedAuthTest {
+    static final String FRONTEND_ORIGIN = "https://frontend.test.invalid";
+
     @Autowired MockMvc mvc;
     @Autowired UsuarioJpaRepository users;
     @Autowired PasswordEncoder encoder;
@@ -42,11 +50,11 @@ class HybridAuthenticationTests extends IsolatedAuthTest {
 
     @Test void publicCatalogAndPreflightWork() throws Exception {
         mvc.perform(get("/planta/api")).andExpect(status().isOk());
-        mvc.perform(options("/user/api/me").header("Origin", "https://100-57-140-25.sslip.io")
+        mvc.perform(options("/user/api/me").header("Origin", FRONTEND_ORIGIN)
                         .header("Access-Control-Request-Method", "GET")
                         .header("Access-Control-Request-Headers", "Authorization,Content-Type,X-Local-Token"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", "https://100-57-140-25.sslip.io"))
+                .andExpect(header().string("Access-Control-Allow-Origin", FRONTEND_ORIGIN))
                 .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
     }
 

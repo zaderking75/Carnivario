@@ -13,9 +13,15 @@ replacing=false
 test -r "$env_file"
 for key in DB_HOST DB_USERNAME DB_PASSWORD JWT_SECRET AZURE_TENANT_ID \
            AZURE_CLIENT_ID AZURE_CLIENT_SECRET AZURE_ADMIN_GROUP_ID \
-           MAIL_USERNAME MAIL_PASSWORD; do
+           MAIL_USERNAME MAIL_PASSWORD \
+           RABBITMQ_HOST RABBITMQ_PORT RABBITMQ_USER RABBITMQ_PASSWORD \
+           KAFKA_BOOTSTRAP_SERVERS KAFKA_TOPIC_REPLICAS CORS_ALLOWED_ORIGINS; do
     if ! grep -qE "^${key}=.+" "$env_file"; then
         echo "Falta $key en backend.env (formato NOMBRE=valor)." >&2
+        exit 1
+    fi
+    if grep -qiE "^${key}=.*(localhost|127\.0\.0\.1)" "$env_file"; then
+        echo "$key apunta a una direccion local; usa la direccion real del servicio." >&2
         exit 1
     fi
 done

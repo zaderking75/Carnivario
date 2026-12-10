@@ -1,0 +1,50 @@
+# OPCIONAL y desactivado por defecto: no está en kustomization.yaml.
+# Activar:   kubectl apply -f k8s/kafka/kafka-ui.yaml
+# Acceder:   kubectl port-forward -n carnivario service/kafka-ui 8090:8080  (y un túnel SSH)
+# Quitar:    kubectl delete -f k8s/kafka/kafka-ui.yaml
+# No tiene autenticación: no la expongas con NodePort.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-ui
+  namespace: carnivario
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kafka-ui
+  template:
+    metadata:
+      labels:
+        app: kafka-ui
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: kafka-ui
+          image: ghcr.io/kafbat/kafka-ui:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: KAFKA_CLUSTERS_0_NAME
+              value: carnivario
+            - name: KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS
+              value: kafka-0.kafka.carnivario.svc.cluster.local:19092,kafka-1.kafka.carnivario.svc.cluster.local:19092,kafka-2.kafka.carnivario.svc.cluster.local:19092
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-ui
+  namespace: carnivario
+spec:
+  type: ClusterIP
+  selector:
+    app: kafka-ui
+  ports:
+    - port: 8080
+      targetPort: 8080

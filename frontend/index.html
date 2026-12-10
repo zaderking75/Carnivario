@@ -9,7 +9,7 @@
       (function() {
         const isProd = window.location.hostname !== 'localhost';
         const backendUrl = isProd 
-          ? 'https://fyfecie7ie.execute-api.us-east-1.amazonaws.com' 
+          ? '%VITE_API_GATEWAY_URL%'
           : 'http://localhost:8081';
         
         

@@ -170,9 +170,9 @@ se conservan mediante el volumen o un respaldo.
 
 ## Kubernetes y publicación de imagen
 
-`k8s/kafka.yaml` declara un broker KRaft de desarrollo con almacenamiento
-persistente; `k8s/kafkaadmin.yaml` declara el administrador y su Service
-interno en 8083. Ambos forman parte de `k8s/kustomization.yaml`.
+`k8s/kafka/kafka.yaml` declara un broker KRaft de desarrollo con almacenamiento
+persistente; `k8s/kafka/kafkaadmin.yaml` declara el administrador y su Service
+interno en 8083. Ambos forman parte de `k8s/kafka/kustomization.yaml` (se aplica con `kubectl apply -k k8s/kafka`).
 El administrador usa `kafka:9092`, y el backend desplegado en ese namespace
 debe usar el mismo bootstrap. Iniciar el backend después de la disponibilidad
 del administrador.

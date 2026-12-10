@@ -1,15 +1,12 @@
+# Se aplica solo en la EC2 kafka: kubectl apply -k k8s/kafka
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: carnivario
 resources:
-  - rabbitmq.yaml
-  - rabbitadmin.yaml
+  - namespace.yaml
   - kafka.yaml
   - kafkaadmin.yaml
 images:
-  - name: carnivario-rabbitadmin
-    newName: voodoooq/carnivario-rabbitadmin
-    newTag: latest
   - name: carnivario-kafkaadmin
     newName: voodoooq/carnivario-kafkaadmin
     newTag: latest
