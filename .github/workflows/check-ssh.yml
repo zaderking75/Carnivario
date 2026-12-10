@@ -1,0 +1,44 @@
+name: Comprobar conexión SSH
+
+# Lo llaman los workflows de despliegue. Devuelve disponible=false (con un aviso) solo si falta
+# el secret del host; si la conexión o la host key fallan, el job falla y no se despliega.
+on:
+  workflow_call:
+    inputs:
+      secreto_host:
+        description: Nombre del secret del host, para los mensajes
+        required: true
+        type: string
+    secrets:
+      host:
+        required: false
+      EC2_USERNAME:
+        required: false
+      EC2_SSH_KEY:
+        required: false
+      EC2_KNOWN_HOSTS:
+        required: false
+    outputs:
+      disponible:
+        description: "true si se puede desplegar"
+        value: ${{ jobs.ssh.outputs.disponible }}
+
+permissions:
+  contents: read
+
+jobs:
+  ssh:
+    runs-on: ubuntu-latest
+    outputs:
+      disponible: ${{ steps.ssh.outputs.disponible }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: ssh
+        name: Conectar con StrictHostKeyChecking
+        env:
+          SSH_HOST: ${{ secrets.host }}
+          SECRETO_HOST: ${{ inputs.secreto_host }}
+          EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: bash scripts/check-ssh.sh "$SECRETO_HOST"

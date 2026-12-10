@@ -1,61 +1,90 @@
-name: Publish Docker images
+name: Frontend - publicar y desplegar
 
+# Los pull requests se prueban en auth-checks.yml; este workflow no corre en ellos.
 on:
-  # Publicación automática pausada temporalmente; ejecutar manualmente desde Actions.
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
   workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Etiqueta ya publicada que se va a desplegar
+        type: string
+        default: latest
+      publicar:
+        description: Construir y publicar desde este commit antes de desplegar (ignora image_tag)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: deploy-front
+  cancel-in-progress: false
+
 jobs:
-  checks:
+  pruebas:
+    if: github.event_name == 'push' || inputs.publicar
     uses: ./.github/workflows/auth-checks.yml
 
-  publish:
-    if: github.event_name == 'workflow_dispatch'
-    needs: checks
+  publicar:
+    needs: pruebas
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        service: [backend, frontend]
     steps:
       - uses: actions/checkout@v6
-
       - name: Login to Docker Hub
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
-
-      - name: Build and push backend
-        if: matrix.service == 'backend'
-        uses: docker/build-push-action@v7
-        with:
-          context: ./${{ matrix.service }}
-          push: true
-          tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/carnivario-${{ matrix.service }}:latest
-            ${{ secrets.DOCKERHUB_USERNAME }}/carnivario-${{ matrix.service }}:${{ github.sha }}
-
       - name: Build and push frontend
-        if: matrix.service == 'frontend'
         uses: docker/build-push-action@v7
         with:
           context: ./frontend
           push: true
-          # Configuracion publica de Vite: se incorpora durante el build.
-          # Gateway y redirect no tienen valor por defecto: el build falla si faltan las variables.
+          # Configuración pública de Vite: se incorpora durante el build.
+          # Sin valores por defecto: el build falla si falta alguna variable del repositorio.
           build-args: |
             VITE_API_GATEWAY_URL=${{ vars.VITE_API_GATEWAY_URL }}
-            VITE_AZURE_CLIENT_ID=${{ vars.VITE_AZURE_CLIENT_ID || '169c9415-d7d0-4892-8ccf-965f3f1a0dde' }}
-            VITE_AZURE_TENANT_ID=${{ vars.VITE_AZURE_TENANT_ID || '3b914fe6-6475-4be6-8639-9de64b6ba898' }}
+            VITE_AZURE_CLIENT_ID=${{ vars.VITE_AZURE_CLIENT_ID }}
+            VITE_AZURE_TENANT_ID=${{ vars.VITE_AZURE_TENANT_ID }}
             VITE_AZURE_REDIRECT_URI=${{ vars.VITE_AZURE_REDIRECT_URI }}
-            VITE_AZURE_SCOPE_READ=${{ vars.VITE_AZURE_SCOPE_READ || 'api://169c9415-d7d0-4892-8ccf-965f3f1a0dde/Carnivario.Read' }}
-            VITE_AZURE_SCOPE_WRITE=${{ vars.VITE_AZURE_SCOPE_WRITE || 'api://169c9415-d7d0-4892-8ccf-965f3f1a0dde/Carnivario.Write' }}
+            VITE_AZURE_SCOPE_READ=${{ vars.VITE_AZURE_SCOPE_READ }}
+            VITE_AZURE_SCOPE_WRITE=${{ vars.VITE_AZURE_SCOPE_WRITE }}
           tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/carnivario-frontend:latest
             ${{ secrets.DOCKERHUB_USERNAME }}/carnivario-frontend:${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/carnivario-frontend:latest
+
+  ssh:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/check-ssh.yml
+    with:
+      secreto_host: EC2_FRONT_HOST
+    secrets:
+      host: ${{ secrets.EC2_FRONT_HOST }}
+      EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
+      EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+      EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+
+  desplegar:
+    needs: [publicar, ssh]
+    # publicar puede estar omitido (despliegue manual de una etiqueta existente), pero no fallido.
+    if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' && needs.ssh.outputs.disponible == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Desplegar en la EC2 front
+        env:
+          EC2_FRONT_HOST: ${{ secrets.EC2_FRONT_HOST }}
+          EC2_USERNAME: ${{ secrets.EC2_USERNAME || 'ec2-user' }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+          # El SHA solo si la imagen se construyó en esta ejecución.
+          FRONTEND_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/carnivario-frontend:${{ (github.event_name == 'push' || inputs.publicar) && github.sha || inputs.image_tag }}
+          VITE_AZURE_REDIRECT_URI: ${{ vars.VITE_AZURE_REDIRECT_URI }}
+        run: python3 scripts/deploy-frontend.py
