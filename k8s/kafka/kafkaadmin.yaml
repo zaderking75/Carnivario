@@ -20,8 +20,16 @@ spec:
           ports:
             - containerPort: 8083
           env:
+            # Los 3 brokers por el listener interno.
             - name: KAFKA_BOOTSTRAP_SERVERS
-              value: kafka:9092
+              value: kafka-0.kafka.carnivario.svc.cluster.local:19092,kafka-1.kafka.carnivario.svc.cluster.local:19092,kafka-2.kafka.carnivario.svc.cluster.local:19092
+            - name: KAFKA_TOPIC_PARTITIONS
+              value: "3"
+            - name: KAFKA_TOPIC_REPLICAS
+              value: "3"
+            # Escuchar en todas las interfaces para que el Service y la probe lleguen al puerto.
+            - name: SERVER_ADDRESS
+              value: 0.0.0.0
           resources:
             requests:
               cpu: 100m
