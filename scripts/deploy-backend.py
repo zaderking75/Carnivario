@@ -8,19 +8,24 @@ import tempfile
 
 
 def main():
-    required = ["EC2_HOST", "EC2_USERNAME", "EC2_SSH_KEY", "EC2_KNOWN_HOSTS", "BACKEND_IMAGE",
-            "DB_HOST", "DB_USERNAME", "DB_PASSWORD", "JWT_SECRET", "AZURE_TENANT_ID",
+    # Variables que acaban en el backend.env remoto.
+    keys = ["DB_HOST", "DB_USERNAME", "DB_PASSWORD", "JWT_SECRET", "AZURE_TENANT_ID",
             "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_ADMIN_GROUP_ID",
-            "MAIL_USERNAME", "MAIL_PASSWORD"]
+            "MAIL_USERNAME", "MAIL_PASSWORD",
+            "RABBITMQ_HOST", "RABBITMQ_PORT", "RABBITMQ_USER", "RABBITMQ_PASSWORD",
+            "KAFKA_BOOTSTRAP_SERVERS", "KAFKA_TOPIC_REPLICAS", "CORS_ALLOWED_ORIGINS"]
+    required = ["EC2_HOST", "EC2_USERNAME", "EC2_SSH_KEY", "EC2_KNOWN_HOSTS", "BACKEND_IMAGE"] + keys
     missing = [name for name in required if not os.environ.get(name)]
     if missing:
         raise SystemExit("Faltan secretos/configuracion: " + ", ".join(missing))
+    # Solo se informa el nombre de la variable, nunca su valor.
+    local = [name for name in ["EC2_HOST", "BACKEND_IMAGE"] + keys
+             if re.search(r"localhost|127\.0\.0\.1", os.environ[name], re.IGNORECASE)]
+    if local:
+        raise SystemExit("Valores que apuntan a una direccion local: " + ", ".join(local))
     host, user = os.environ["EC2_HOST"], os.environ["EC2_USERNAME"]
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]*", host) or not re.fullmatch(r"[a-z_][a-z0-9_-]*", user):
         raise SystemExit("EC2_HOST o EC2_USERNAME no tiene un formato valido")
-    keys = ["DB_HOST", "DB_USERNAME", "DB_PASSWORD", "JWT_SECRET", "AZURE_TENANT_ID",
-        "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_ADMIN_GROUP_ID",
-        "MAIL_USERNAME", "MAIL_PASSWORD"]
     values = {name: os.environ[name] for name in keys}
     for name, value in values.items():
         if any(char in value for char in ("\n", "\r", "\0")):

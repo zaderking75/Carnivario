@@ -1,14 +1,31 @@
 #!/usr/bin/env bash
-# Ejecutar en la EC2 frontend: sudo bash scripts/deploy-frontend.sh IMAGEN
+# Ejecutar en la EC2 frontend: sudo bash scripts/deploy-frontend.sh IMAGEN [DOMINIO]
+# DOMINIO admite el host o la URL https; si se omite se deriva de VITE_AZURE_REDIRECT_URI.
+# Debe ser el mismo con el que se construyo la imagen.
 set -Eeuo pipefail
 umask 077
 
 image=${1:?Indica la imagen del frontend}
+domain=${2:-${VITE_AZURE_REDIRECT_URI:-}}
+domain=${domain#https://}
+domain=${domain%/}
 name=carnivero
 backup="${name}-old-$(date +%Y%m%d%H%M%S)"
-domain=100-57-140-25.sslip.io
 previous=false
 replacing=false
+
+if [[ -z "$domain" ]]; then
+    echo "Falta el dominio: pasalo como segundo parametro o define VITE_AZURE_REDIRECT_URI." >&2
+    exit 1
+fi
+if [[ "${domain,,}" == *localhost* || "$domain" == *127.0.0.1* ]]; then
+    echo "El dominio no puede ser una direccion local." >&2
+    exit 1
+fi
+if [[ ! "$domain" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]; then
+    echo "Dominio no valido: usa solo el host, sin puerto ni ruta." >&2
+    exit 1
+fi
 
 test -r "/etc/letsencrypt/live/$domain/fullchain.pem"
 test -r "/etc/letsencrypt/live/$domain/privkey.pem"
